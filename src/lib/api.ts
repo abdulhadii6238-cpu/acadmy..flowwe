@@ -232,7 +232,22 @@ export function setToken(token: string | null): void {
 
 // ---- Client ----
 
-const BASE = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
+// Vite inlines only VITE_* env vars at build time. The build command sets
+// VITE_API_URL (see .env); the literal below is a fallback so a misconfigured
+// build can never silently ship an empty base URL again.
+const BASE = (import.meta.env.VITE_API_URL ?? 'https://academyflow-api.attendance-flow.workers.dev')
+  .toString()
+  .replace(/\/$/, '');
+
+/** True when the API base URL is present and well-formed. */
+export function isApiUrlConfigured(): boolean {
+  return BASE.length > 0 && (BASE.startsWith('https://') || BASE.startsWith('http://'));
+}
+
+/** The configured API base URL (safe to display; it is public by design). */
+export function getApiBaseUrl(): string {
+  return BASE;
+}
 
 export class ApiClient {
   private token: string | null = getToken();
