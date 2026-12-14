@@ -232,21 +232,26 @@ export function setToken(token: string | null): void {
 
 // ---- Client ----
 
-// Vite inlines only VITE_* env vars at build time. The build command sets
-// VITE_API_URL (see .env); the literal below is a fallback so a misconfigured
-// build can never silently ship an empty base URL again.
-const BASE = (import.meta.env.VITE_API_URL ?? 'https://academyflow-api.attendance-flow.workers.dev')
-  .toString()
-  .replace(/\/$/, '');
+// Production: the absolute public Worker URL (VITE_API_URL, inlined at build
+// time with the literal as a fallback). Development: empty base, so requests
+// go to the Vite dev server's /api proxy (vite.config.ts) and avoid CORS in
+// hosts like the Bolt Preview whose origin the Worker does not allowlist.
+const IS_DEV = import.meta.env.DEV === true;
+
+const BASE = IS_DEV
+  ? ''
+  : (import.meta.env.VITE_API_URL ?? 'https://academyflow-api.attendance-flow.workers.dev')
+      .toString()
+      .replace(/\/$/, '');
 
 /** True when the API base URL is present and well-formed. */
 export function isApiUrlConfigured(): boolean {
-  return BASE.length > 0 && (BASE.startsWith('https://') || BASE.startsWith('http://'));
+  return IS_DEV || (BASE.length > 0 && (BASE.startsWith('https://') || BASE.startsWith('http://')));
 }
 
 /** The configured API base URL (safe to display; it is public by design). */
 export function getApiBaseUrl(): string {
-  return BASE;
+  return IS_DEV ? '(dev proxy: same-origin /api)' : BASE;
 }
 
 export class ApiClient {

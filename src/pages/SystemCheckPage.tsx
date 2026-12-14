@@ -15,6 +15,7 @@ interface HealthResult {
   detail: string;
 }
 
+// Dev proxy target, shown for context only; the actual request is same-origin.
 const WORKER_URL = getApiBaseUrl();
 
 function Row({
@@ -48,14 +49,14 @@ export function SystemCheckPage() {
       return;
     }
     try {
-      const res = await fetch(`${WORKER_URL}/api/health`);
+      const res = await fetch('/api/health');
       if (!res.ok) {
         setHealth({ state: 'fail', detail: `Health endpoint returned HTTP ${res.status}.` });
         return;
       }
       const body = (await res.json()) as { ok?: unknown };
       if (body.ok === true) {
-        setHealth({ state: 'ok', detail: `Worker responded {"ok":true} at ${WORKER_URL}/api/health. Connectivity and CORS are working.` });
+        setHealth({ state: 'ok', detail: `Worker responded {"ok":true} (API: ${WORKER_URL}). Connectivity is working.` });
       } else {
         setHealth({ state: 'fail', detail: 'Health endpoint responded, but with an unexpected payload.' });
       }
@@ -63,7 +64,7 @@ export function SystemCheckPage() {
       const msg = e instanceof ApiError ? e.message : 'Network request failed.';
       setHealth({
         state: 'fail',
-        detail: `Cannot reach the Worker at ${WORKER_URL}. This is either a network failure or a CORS rejection (the Worker allows only the exact configured frontend origin). Worker detail: ${msg}`,
+        detail: `Cannot reach the API (target: ${WORKER_URL}). In development the request goes through the local /api proxy; in production this is either a network failure or a CORS rejection (the Worker allows only the exact configured frontend origin). Worker detail: ${msg}`,
       });
     }
   }, []);
