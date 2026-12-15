@@ -44,8 +44,11 @@ const routes: RouteDef[] = [
   { method: 'POST', pattern: /^\/api\/auth\/login$/, handler: login },
 
   // Students — read for all staff, writes for trackers/admins
+  // Classes — read for all staff; writes for admins only
   { method: 'GET', pattern: /^\/api\/classes$/, handler: listClasses, roles: ALL_ROLES },
+  { method: 'POST', pattern: /^\/api\/classes$/, handler: createClass, roles: ADMIN_ONLY },
   { method: 'GET', pattern: /^\/api\/class-sections$/, handler: listClassSections, roles: ALL_ROLES },
+  { method: 'POST', pattern: /^\/api\/class-sections$/, handler: createClassSection, roles: ADMIN_ONLY },
   { method: 'GET', pattern: /^\/api\/students$/, handler: listStudents, roles: ALL_ROLES },
   { method: 'POST', pattern: /^\/api\/students$/, handler: createStudent, roles: TRACKER_ONLY },
   { method: 'PATCH', pattern: /^\/api\/students\/(?<id>[\w-]+)$/, handler: updateStudent, roles: TRACKER_ONLY },
@@ -315,6 +318,62 @@ async function listClasses({ db }: RequestContext): Promise<Response> {
 async function listClassSections({ db }: RequestContext): Promise<Response> {
   const rows = await db.query('SELECT * FROM class_sections WHERE archived = 0 ORDER BY class_id, section');
   return json(rows.results);
+}
+
+interface ClassPayload {
+  name?: unknown;
+  class_teacher?: unknown;
+  room?: unknown;
+}
+
+interface SectionPayload {
+  class_id?: unknown;
+  section?: unknown;
+}
+
+async function createClass({ request, db, user }: RequestContext): Promise<Response> {
+  const body = await readJson<ClassPayload>(request);
+  if (!isNonEmptyString(body?.name)) return errorResponse('name is required', 400);
+  const name = body.name.trim();
+  const teacher = isNonEmptyString(body.class_teacher) ? body.class_teacher.trim() : null;
+  const room = isNonEmptyString(body.room) ? body.room.trim() : null;
+
+  const dup = await db.query('SELECT id FROM classes WHERE name = ? COLLATE NOCASE', name);
+  if (dup.results.length > 0) return errorResponse('A class with this name already exists', 409);
+
+  const id = crypto.randomUUID();
+  try {
+    await db.run('INSERT INTO classes (id, name, class_teacher, room) VALUES (?, ?, ?, ?)', id, name, teacher, room);
+  } catch {
+    return errorResponse('Could not create the class (duplicate name)', 409);
+  }
+  await db.audit('staff', id, 'class.create', { id: user!.id, role: user!.role }, { class: name });
+  return json({ id, name }, 201);
+}
+
+async function createClassSection({ request, db, user }: RequestContext): Promise<Response> {
+  const body = await readJson<SectionPayload>(request);
+  if (!isNonEmptyString(body?.class_id) || !isNonEmptyString(body?.section)) {
+    return errorResponse('class_id and section are required', 400);
+  }
+  const classId = body.class_id.trim();
+  const section = body.section.trim();
+  if (section.length > 8) return errorResponse('Section must be 1-8 characters', 400);
+
+  const cls = await db.getClass(classId);
+  if (!cls) return errorResponse('Class not found', 404);
+
+  const dup = await db.query('SELECT id FROM class_sections WHERE class_id = ? AND section = ? COLLATE NOCASE', classId, section);
+  if (dup.results.length > 0) return errorResponse('This section already exists in the class', 409);
+
+  const id = crypto.randomUUID();
+  try {
+    await db.run('INSERT INTO class_sections (id, class_id, section) VALUES (?, ?, ?)', id, classId, section);
+  } catch {
+    return errorResponse('Could not create the section (duplicate within the class)', 409);
+  }
+  await db.audit('staff', id, 'section.create', { id: user!.id, role: user!.role }, { class: cls.name, section });
+  return json({ id, class_id: classId, section }, 201);
 }
 
 async function archiveClass({ request, db, user, params }: RequestContext): Promise<Response> {

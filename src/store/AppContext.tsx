@@ -45,6 +45,8 @@ interface AppState {
   verifyFee: (feeId: string, slipReference?: string) => Promise<void>;
   archiveClass: (classId: string, archived: boolean) => Promise<void>;
   archiveSection: (sectionId: string, archived: boolean) => Promise<void>;
+  createClass: (fields: { name: string; classTeacher?: string; room?: string }) => Promise<void>;
+  createSection: (classId: string, section: string) => Promise<void>;
 }
 
 const AppContext = createContext<AppState | null>(null);
@@ -310,6 +312,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }),
       archiveSection: (sectionId, archived) => applyOptimistic(async () => {
         await api.setSectionArchived(sectionId, archived);
+        await refresh();
+      }),
+      createClass: (fields) => applyOptimistic(async () => {
+        await api.createClass(fields);
+        await refresh();
+      }),
+      createSection: (classId, section) => applyOptimistic(async () => {
+        await api.createClassSection(classId, section);
         await refresh();
       }),
     };

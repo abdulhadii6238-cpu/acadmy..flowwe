@@ -101,7 +101,8 @@ export function Button({
   );
 }
 
-export function Input({ value, onChange, placeholder, type = 'text', className = '' }: {
+export function Input({ id, value, onChange, placeholder, type = 'text', className = '' }: {
+  id?: string;
   value: string;
   onChange: (v: string) => void;
   placeholder?: string;
@@ -110,6 +111,7 @@ export function Input({ value, onChange, placeholder, type = 'text', className =
 }) {
   return (
     <input
+      id={id}
       type={type}
       value={value}
       placeholder={placeholder}

@@ -498,6 +498,26 @@ export class ApiClient {
     });
   }
 
+  // ---- classes ----
+
+  async createClass(fields: { name: string; classTeacher?: string; room?: string }): Promise<{ id: string; name: string }> {
+    return this.fetch<{ id: string; name: string }>('/api/classes', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: fields.name,
+        class_teacher: fields.classTeacher || null,
+        room: fields.room || null,
+      }),
+    });
+  }
+
+  async createClassSection(classId: string, section: string): Promise<{ id: string }> {
+    return this.fetch<{ id: string }>('/api/class-sections', {
+      method: 'POST',
+      body: JSON.stringify({ class_id: classId, section }),
+    });
+  }
+
   // ---- archiving ----
 
   async setClassArchived(id: string, archived: boolean): Promise<void> {
