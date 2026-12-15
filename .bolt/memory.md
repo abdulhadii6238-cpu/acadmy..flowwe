@@ -18,9 +18,11 @@
 
 ## Decisions, constraints & rationale
 
-- **Auth provider crash fixed:** app previously crashed on load ("useAuth must be used within AuthProvider") due to provider nesting order — app store mounted outside the auth provider. Fixed; app now renders to login page.
-- **Classes/sections CRUD added:** Worker had tables but no create endpoints; new admin-only create-class (name, optional homeroom teacher, room) and create-section endpoints added on existing tables — no schema changes. Duplicates rejected case-insensitively (sections per class only). Both actions write to the existing audit trail. Creation is additive only; archiving (not deletion) retires classes, preserving students/historical attendance.
-- **Preview API setup:** dev-only Vite proxy forwards same-origin `/api` to the Worker; API client uses proxy in dev, absolute Worker URL in production builds. `VITE_API_URL` must stay in Pages env settings (build-time). Worker `FRONTEND_ORIGIN` secret must exactly match frontend origin (no trailing slash).
+- **Auth provider crash fixed** (provider nesting order); app renders to login page.
+- **Classes/sections CRUD added:** admin-only create-class (name, optional homeroom teacher, room) and create-section endpoints on existing tables — no schema changes. Duplicates rejected case-insensitively (sections per class only). Both actions audit-logged. Archiving (not deletion) retires classes, preserving students/historical attendance.
+- **"Not found" on Add Class = stale deployed Worker.** Verified via live test request: new route returns "Not found" in production though source is correct (type-check passes). Fix requires redeploying the Worker.
+- **Workspace has no Cloudflare credentials** — `wrangler deploy` fails on missing token. Deployment must happen either by the user running `cd worker && npx wrangler deploy`, or by adding a `CLOUDFLARE_API_TOKEN` secret (Workers + D1 edit scope) to the Bolt project, after which the assistant can deploy and verify.
+- **Preview API setup:** dev-only Vite proxy forwards same-origin `/api` to the Worker; API client uses proxy in dev, absolute Worker URL in production builds. `VITE_API_URL` stays in Pages env settings (build-time). Worker `FRONTEND_ORIGIN` secret must exactly match frontend origin (no trailing slash).
 - Redeploy frontend: `npm run build` then `npx wrangler pages deploy dist --project-name=academyflow-z9u`, or push to `main`. Worker deploy: `npx wrangler deploy` from `worker/`.
 - Verification status: frontend/Worker type checks pass; production build passes. Lint still fails (9 errors, 9 warnings, pre-existing unused variables + hook-dep/fast-refresh warnings).
 - Hard constraints: no deployment to Cloudflare Pages or Worker without authorization, no production DB changes, no changes to auth logic or secrets. Read-only DB except through implemented API endpoints — no demo auth or login bypass. Never expose `AUTH_TOKEN_SECRET`, passwords, tokens, or keys.
@@ -30,7 +32,7 @@
 
 ## Open questions & assumptions
 
-- **Pending user action:** Worker must be redeployed (`npx wrangler deploy` from `worker/`) for the new class/section create endpoints to exist in production; live Worker currently rejects them as unknown routes. Confirm whether user authorizes this.
+- **Blocked on user:** Worker redeploy not done — no credentials in workspace. Waiting on either user running `npx wrangler deploy` from `worker/` or adding a `CLOUDFLARE_API_TOKEN` secret to this project. Once deployed, verify class/section creation end-to-end (user suggested Grade 9/10 with sections A/B/C as possible test data; real values may differ).
+- No migrations or data deletion are authorized/needed for the Add Class fix — endpoints work on existing tables.
 - Unresolved: whether user wants lint cleaned up before further work.
-- Unresolved: whether user will authorize executing the migration/seeding/bootstrap sequence.
-- Unknown: actual class/section seed data values (placeholders only in docs); user suggested examples Grade 9/10 with sections A/B/C but real data may differ.
+- Unresolved: whether user will authorize executing the full migration/seeding/bootstrap sequence later.
