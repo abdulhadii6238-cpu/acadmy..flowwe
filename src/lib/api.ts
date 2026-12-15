@@ -269,7 +269,7 @@ export class ApiClient {
   }
 
   private async fetch<T>(path: string, init: RequestInit = {}): Promise<T> {
-    if (!BASE) throw new ApiError(0, 'API URL is not configured', 'network');
+    if (!IS_DEV && !BASE) throw new ApiError(0, 'API URL is not configured', 'network');
     let res: Response;
     try {
       res = await fetch(`${BASE}${path}`, {
